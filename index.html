@@ -2,8 +2,17 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>FUMA GUITAR - Tạo bởi Phúc Dương</title>
+    <!-- PWA Metadata -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FUMA GUITAR">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
     <!-- Tải Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Inter hỗ trợ tiếng Việt tốt -->
@@ -95,11 +104,17 @@
                 </div>
             </div>
 
-            <!-- Nút bật/tắt Micro toàn cục -->
-            <button id="globalMicBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition-all shadow-sm shrink-0">
-                <i data-lucide="mic-off" id="micIcon" class="w-3.5 h-3.5 text-rose-400"></i>
-                <span id="micStatusText">Bật Micro</span>
-            </button>
+            <!-- Nút Cài App PWA + Bật/tắt Micro toàn cục -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="pwaInstallBtn" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-all shadow-sm">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Cài App</span>
+                </button>
+                <button id="globalMicBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition-all shadow-sm shrink-0">
+                    <i data-lucide="mic-off" id="micIcon" class="w-3.5 h-3.5 text-rose-400"></i>
+                    <span id="micStatusText">Bật Micro</span>
+                </button>
+            </div>
         </div>
 
         <!-- Navigation Tabs -->
@@ -1285,9 +1300,49 @@
             showToast('Đã đặt lại điểm kiểm tra!');
         }
 
+        // ==================== PWA: SERVICE WORKER & NÚT CÀI APP ====================
+        let deferredInstallPrompt = null;
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const installBtn = document.getElementById('pwaInstallBtn');
+            if (installBtn) {
+                installBtn.classList.remove('hidden');
+                installBtn.classList.add('flex');
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const installBtn = document.getElementById('pwaInstallBtn');
+            if (installBtn) {
+                installBtn.classList.add('hidden');
+                installBtn.classList.remove('flex');
+            }
+            showToast('Đã cài FUMA GUITAR lên màn hình chính!');
+        });
+
         // Khởi tạo ban đầu khi tải trang
         window.onload = () => {
             document.getElementById('globalMicBtn').addEventListener('click', toggleMicrophone);
+            const installBtn = document.getElementById('pwaInstallBtn');
+            if (installBtn) {
+                installBtn.addEventListener('click', async () => {
+                    if (!deferredInstallPrompt) return;
+                    deferredInstallPrompt.prompt();
+                    await deferredInstallPrompt.userChoice;
+                    deferredInstallPrompt = null;
+                    installBtn.classList.add('hidden');
+                    installBtn.classList.remove('flex');
+                });
+            }
             initChordList();
             renderProgressionSlots();
             updatePracticeChordDisplays();
