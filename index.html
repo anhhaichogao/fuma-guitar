@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FUMA GUITAR - Tạo bởi Phúc Dương</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter hỗ trợ tiếng Việt tốt -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        /* Hiệu ứng thanh đo Tuner */
+        .tuner-needle {
+            transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+            transform-origin: bottom center;
+        }
+        .active-tab {
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
+        }
+        .string-btn.active {
+            background-color: #f59e0b;
+            color: #0f172a;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.6);
+        }
+        /* Hiệu ứng rung dây đàn */
+        @keyframes stringVibrate {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-1.5px); }
+            50% { transform: translateX(1.5px); }
+            75% { transform: translateX(-1px); }
+            100% { transform: translateX(0); }
+        }
+        .vibrating {
+            animation: stringVibrate 0.08s linear infinite;
+            stroke: #f59e0b !important;
+            filter: drop-shadow(0 0 6px #f59e0b);
+        }
+        /* Dây đã lên chuẩn sẽ đứng im và chuyển sang màu xanh ngọc */
+        .tuned-string {
+            stroke: #10b981 !important;
+            filter: drop-shadow(0 0 6px #10b981);
+            animation: none !important;
+        }
+        /* Hiệu ứng khi Micro nghe khớp hợp âm */
+        .chord-matched {
+            border-color: #10b981 !important;
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.35) !important;
+        }
+        .note-pill {
+            transition: all 0.2s ease;
+        }
+        .note-pill.matched {
+            background-color: #10b981;
+            color: #022c22;
+            border-color: #34d399;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+            transform: scale(1.06);
+        }
+        /* Thanh cuộn tinh tế */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50">
+        <div class="max-w-lg sm:max-w-3xl mx-auto px-3 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shrink-0">
+                    <i data-lucide="music" class="w-4 h-4 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight text-white leading-tight">FUMA <span class="text-amber-500">GUITAR</span></h1>
+                    <p class="text-[10px] text-slate-400">Tạo bởi Phúc Dương</p>
+                </div>
+            </div>
+
+            <!-- Nút bật/tắt Micro toàn cục -->
+            <button id="globalMicBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition-all shadow-sm shrink-0">
+                <i data-lucide="mic-off" id="micIcon" class="w-3.5 h-3.5 text-rose-400"></i>
+                <span id="micStatusText">Bật Micro</span>
+            </button>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="max-w-lg sm:max-w-3xl mx-auto px-3 pb-2 flex gap-1.5">
+            <button onclick="switchTab('tuner')" id="tab-tuner" class="tab-btn active-tab flex-1 flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all">
+                <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                Lên Dây
+            </button>
+            <button onclick="switchTab('chords')" id="tab-chords" class="tab-btn bg-slate-800/80 hover:bg-slate-800 text-slate-300 flex-1 flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all">
+                <i data-lucide="grid-3x3" class="w-3.5 h-3.5"></i>
+                Hợp Âm
+            </button>
+            <button onclick="switchTab('practice')" id="tab-practice" class="tab-btn bg-slate-800/80 hover:bg-slate-800 text-slate-300 flex-1 flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all">
+                <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                Luyện Vòng
+            </button>
+            <button onclick="switchTab('quiz')" id="tab-quiz" class="tab-btn bg-slate-800/80 hover:bg-slate-800 text-slate-300 flex-1 flex items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all">
+                <i data-lucide="headphones" class="w-3.5 h-3.5"></i>
+                Kiểm Tra
+            </button>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-lg sm:max-w-3xl w-full mx-auto px-2.5 py-2">
+
+        <!-- Hộp thông báo (Thay thế cho alert) -->
+        <div id="toastMessage" class="hidden fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 z-50 bg-slate-800 border border-amber-500/50 text-white px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 transition-all">
+            <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0"></i>
+            <span id="toastText" class="text-xs font-medium">Thông báo</span>
+        </div>
+
+        <!-- ==================== TAB 1: TUNER (LÊN DÂY) ==================== -->
+        <section id="section-tuner" class="space-y-3">
+            <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-3.5 sm:p-5 shadow-xl text-center">
+                <div class="mb-2">
+                    <span class="text-[10px] uppercase tracking-widest text-amber-500 font-bold">Standard E A D G B E</span>
+                    <h2 class="text-lg sm:text-xl font-bold">Máy Lên Dây Guitar</h2>
+                </div>
+
+                <!-- Đồng hồ đo cao độ -->
+                <div class="relative w-full max-w-xs mx-auto h-32 sm:h-36 flex flex-col items-center justify-end overflow-hidden bg-slate-900/90 rounded-2xl border border-slate-700 p-2 mb-3">
+                    <div class="absolute top-2.5 left-0 right-0 flex justify-between px-4 text-[10px] font-semibold text-slate-500">
+                        <span class="text-rose-400">-50 (Thấp)</span>
+                        <span class="text-emerald-400">Chuẩn</span>
+                        <span class="text-rose-400">+50 (Cao)</span>
+                    </div>
+
+                    <div class="w-12 h-1.5 bg-emerald-500/30 rounded-full mb-1.5"></div>
+
+                    <!-- Kim đo -->
+                    <div id="tunerNeedle" class="tuner-needle w-1 h-20 bg-amber-500 rounded-full absolute bottom-8 shadow-[0_0_10px_rgba(245,158,11,0.8)]" style="transform: rotate(0deg);"></div>
+                    <div class="w-3.5 h-3.5 bg-slate-200 rounded-full absolute bottom-6 z-10 border-2 border-slate-900"></div>
+
+                    <!-- Chỉ số nốt và tần số -->
+                    <div class="absolute bottom-1 flex items-baseline gap-2">
+                        <span id="detectedNote" class="text-2xl font-extrabold text-white">--</span>
+                        <span id="detectedFreq" class="text-[11px] font-mono text-slate-400">0.0 Hz</span>
+                    </div>
+                </div>
+
+                <!-- Trạng thái lên dây -->
+                <div id="tunerFeedback" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-slate-300 font-semibold text-xs border border-slate-700 mb-2">
+                    Bấm "Bật Micro" ở góc trên để bắt đầu
+                </div>
+
+                <!-- Thanh đo cường độ âm thanh Micro trực quan -->
+                <div class="max-w-xs mx-auto mb-3">
+                    <div class="flex justify-between text-[9px] text-slate-400 mb-1 px-1">
+                        <span>Độ nhạy Micro</span>
+                        <span id="micLevelText">0%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                        <div id="micLevelBar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 transition-all duration-75" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <!-- Hình ảnh Cần Đàn & Phím Đàn trực quan khi lên dây -->
+                <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-2.5 max-w-xs mx-auto mb-3">
+                    <p class="text-[10px] text-slate-400 mb-1.5">Chạm vào từng dây để nghe âm thanh chuẩn</p>
+                    <svg id="tunerFretboardSvg" viewBox="0 0 260 150" class="w-full h-auto max-w-[230px] mx-auto select-none">
+                        <!-- Lược đàn (Nut) -->
+                        <rect x="20" y="18" width="220" height="8" fill="#cbd5e1" rx="2"/>
+                        <!-- Cần đàn gỗ -->
+                        <rect x="20" y="26" width="220" height="104" fill="#332218" rx="2"/>
+                        <!-- Các thanh phím -->
+                        <line x1="20" y1="60" x2="240" y2="60" stroke="#64748b" stroke-width="2"/>
+                        <line x1="20" y1="95" x2="240" y2="95" stroke="#64748b" stroke-width="2"/>
+                        <line x1="20" y1="130" x2="240" y2="130" stroke="#64748b" stroke-width="2"/>
+                        <!-- 6 Dây đàn (E2 -> E4) -->
+                        <line id="tuner-line-E2" x1="40" y1="18" x2="40" y2="130" stroke="#94a3b8" stroke-width="4" class="cursor-pointer transition-all" onclick="triggerTunerString('E2', 82.41)"/>
+                        <line id="tuner-line-A2" x1="76" y1="18" x2="76" y2="130" stroke="#94a3b8" stroke-width="3.4" class="cursor-pointer transition-all" onclick="triggerTunerString('A2', 110.00)"/>
+                        <line id="tuner-line-D3" x1="112" y1="18" x2="112" y2="130" stroke="#94a3b8" stroke-width="2.8" class="cursor-pointer transition-all" onclick="triggerTunerString('D3', 146.83)"/>
+                        <line id="tuner-line-G3" x1="148" y1="18" x2="148" y2="130" stroke="#94a3b8" stroke-width="2.2" class="cursor-pointer transition-all" onclick="triggerTunerString('G3', 196.00)"/>
+                        <line id="tuner-line-B3" x1="184" y1="18" x2="184" y2="130" stroke="#94a3b8" stroke-width="1.8" class="cursor-pointer transition-all" onclick="triggerTunerString('B3', 246.94)"/>
+                        <line id="tuner-line-E4" x1="220" y1="18" x2="220" y2="130" stroke="#94a3b8" stroke-width="1.4" class="cursor-pointer transition-all" onclick="triggerTunerString('E4', 329.63)"/>
+                        <!-- Nhãn dây -->
+                        <text x="40" y="145" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">E6</text>
+                        <text x="76" y="145" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">A5</text>
+                        <text x="112" y="145" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">D4</text>
+                        <text x="148" y="145" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">G3</text>
+                        <text x="184" y="145" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">B2</text>
+                        <text x="220" y="145" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">e1</text>
+                    </svg>
+                </div>
+
+                <!-- Chọn từng dây để nghe mẫu -->
+                <div>
+                    <div class="grid grid-cols-6 gap-1.5 max-w-md mx-auto">
+                        <button onclick="selectTunerString('E2', 82.41, this)" class="string-btn bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-xl py-2 px-1 flex flex-col items-center transition-all">
+                            <span class="text-[9px] text-slate-400">Dây 6</span>
+                            <span class="text-sm font-bold text-white">E2</span>
+                        </button>
+                        <button onclick="selectTunerString('A2', 110.00, this)" class="string-btn bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-xl py-2 px-1 flex flex-col items-center transition-all">
+                            <span class="text-[9px] text-slate-400">Dây 5</span>
+                            <span class="text-sm font-bold text-white">A2</span>
+                        </button>
+                        <button onclick="selectTunerString('D3', 146.83, this)" class="string-btn bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-xl py-2 px-1 flex flex-col items-center transition-all">
+                            <span class="text-[9px] text-slate-400">Dây 4</span>
+                            <span class="text-sm font-bold text-white">D3</span>
+                        </button>
+                        <button onclick="selectTunerString('G3', 196.00, this)" class="string-btn bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-xl py-2 px-1 flex flex-col items-center transition-all">
+                            <span class="text-[9px] text-slate-400">Dây 3</span>
+                            <span class="text-sm font-bold text-white">G3</span>
+                        </button>
+                        <button onclick="selectTunerString('B3', 246.94, this)" class="string-btn bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-xl py-2 px-1 flex flex-col items-center transition-all">
+                            <span class="text-[9px] text-slate-400">Dây 2</span>
+                            <span class="text-sm font-bold text-white">B3</span>
+                        </button>
+                        <button onclick="selectTunerString('E4', 329.63, this)" class="string-btn bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-xl py-2 px-1 flex flex-col items-center transition-all">
+                            <span class="text-[9px] text-slate-400">Dây 1</span>
+                            <span class="text-sm font-bold text-white">E4</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: HỌC TỪNG HỢP ÂM ==================== -->
+        <section id="section-chords" class="hidden space-y-2">
+            <!-- Thanh chọn hợp âm gọn gàng trên điện thoại -->
+            <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-2.5 shadow-xl">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h3 class="text-[11px] font-bold flex items-center gap-1.5 text-slate-300 uppercase tracking-wider">
+                        <i data-lucide="list-music" class="w-3.5 h-3.5 text-amber-500"></i>
+                        Chọn Hợp Âm
+                    </h3>
+                    <span class="text-[10px] text-slate-400">Chạm để xem & nghe</span>
+                </div>
+                <div id="chordListContainer" class="grid grid-cols-5 sm:grid-cols-9 gap-1">
+                    <!-- Render bằng JS -->
+                </div>
+            </div>
+
+            <!-- Chi tiết & Kiểm tra hợp âm -->
+            <div id="chordDetailCard" class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-3 shadow-xl flex flex-col items-center transition-all">
+                <div class="w-full flex items-center justify-between gap-2 mb-1.5">
+                    <div>
+                        <div class="flex items-baseline gap-2">
+                            <h2 id="selectedChordTitle" class="text-2xl font-extrabold text-amber-400 leading-none">C</h2>
+                            <p id="selectedChordName" class="text-xs text-slate-300 font-medium">Đô Trưởng</p>
+                        </div>
+                        <!-- Các thẻ nốt cấu tạo (Sáng xanh khi Micro nghe đúng) -->
+                        <div id="chordNotesBadges" class="flex items-center gap-1.5 mt-1.5">
+                            <!-- Render bằng JS -->
+                        </div>
+                    </div>
+                    <!-- Mini Tuner -->
+                    <div class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1 text-center min-w-[68px] shrink-0">
+                        <div class="text-[8px] text-slate-400 uppercase font-bold">Micro nghe</div>
+                        <div id="chordMiniNote" class="text-base font-extrabold text-amber-400 font-mono leading-tight">--</div>
+                        <div id="chordMiniFreq" class="text-[9px] text-slate-500 font-mono">0 Hz</div>
+                    </div>
+                </div>
+
+                <!-- Sơ đồ hợp âm SVG nhỏ gọn -->
+                <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-1.5 my-1.5">
+                    <svg id="chordDiagramSvg" viewBox="0 0 180 220" class="w-36 sm:w-40 h-auto"></svg>
+                </div>
+
+                <!-- Trạng thái kiểm tra -->
+                <div id="chordCheckStatus" class="text-[11px] font-medium text-slate-300 bg-slate-900/80 border border-slate-700 px-3 py-1 rounded-full mb-2 text-center w-full max-w-xs">
+                    Bấm "Kiểm tra" và rải từng dây để xác nhận
+                </div>
+
+                <!-- Các nút điều khiển -->
+                <div class="grid grid-cols-2 gap-1.5 w-full max-w-xs mb-1.5">
+                    <button onclick="playCurrentChord('strum')" class="flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-700 border border-slate-600 text-white text-xs font-semibold py-2 px-2 rounded-xl transition-all">
+                        <i data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                        Quạt chả
+                    </button>
+                    <button onclick="playCurrentChord('arpeggio')" class="flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-700 border border-slate-600 text-white text-xs font-semibold py-2 px-2 rounded-xl transition-all">
+                        <i data-lucide="waves" class="w-3.5 h-3.5 text-sky-400"></i>
+                        Rải dây
+                    </button>
+                </div>
+                <button id="btnCheckChord" onclick="toggleChordCheckMode()" class="w-full max-w-xs flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-4 rounded-xl shadow-lg transition-all">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    Kiểm Tra Với Micro
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: LUYỆN NGÓN XOAY VÒNG ==================== -->
+        <section id="section-practice" class="hidden space-y-2">
+            <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-3 shadow-xl">
+                <!-- Điều khiển vòng hợp âm -->
+                <div class="flex flex-col gap-2 pb-2.5 border-b border-slate-700/60">
+                    <div class="flex items-center gap-2">
+                        <select id="progressionSelect" onchange="changeProgression()" class="flex-1 bg-slate-900 border border-slate-700 text-white rounded-xl px-2.5 py-2 text-xs font-medium focus:outline-none focus:border-amber-500">
+                            <option value="pop">Pop (C - G - Am - F)</option>
+                            <option value="ballad">Ballad (Em - C - G - D)</option>
+                            <option value="canon">Canon (C - G - Am - Em)</option>
+                            <option value="folk">Dễ chơi (G - Em - C - D)</option>
+                        </select>
+                        <!-- Nút Chạy / Dừng -->
+                        <button id="btnTogglePractice" onclick="togglePracticeLoop()" class="flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold py-2 px-3.5 rounded-xl shadow-lg transition-all shrink-0">
+                            <i data-lucide="play" id="practicePlayIcon" class="w-3.5 h-3.5"></i>
+                            <span id="practicePlayText">Bắt đầu</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2.5">
+                        <!-- Chỉnh tốc độ BPM -->
+                        <div class="flex-1 flex items-center gap-2">
+                            <span class="text-[11px] font-semibold text-slate-400 shrink-0">BPM: <span id="bpmValue" class="text-amber-400 font-mono">75</span></span>
+                            <input type="range" id="bpmSlider" min="40" max="140" value="75" oninput="updateBpm(this.value)" class="w-full accent-amber-500 cursor-pointer h-1.5">
+                        </div>
+                        <!-- Trạng thái Micro luyện vòng -->
+                        <div id="practiceMatchBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-400 shrink-0">
+                            Nghe: Chưa bật
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hiển thị chuỗi hợp âm xoay vòng -->
+                <div class="pt-2.5">
+                    <div id="progressionSlots" class="grid grid-cols-4 gap-1.5 mb-2">
+                        <!-- Render bằng JS -->
+                    </div>
+
+                    <!-- Thanh đếm nhịp (Beat indicator) -->
+                    <div class="flex items-center justify-center gap-2.5 mb-2">
+                        <div id="beat-1" class="w-3 h-3 rounded-full bg-slate-700 transition-all duration-75"></div>
+                        <div id="beat-2" class="w-3 h-3 rounded-full bg-slate-700 transition-all duration-75"></div>
+                        <div id="beat-3" class="w-3 h-3 rounded-full bg-slate-700 transition-all duration-75"></div>
+                        <div id="beat-4" class="w-3 h-3 rounded-full bg-slate-700 transition-all duration-75"></div>
+                    </div>
+
+                    <!-- Khu vực Sơ đồ hợp âm HIỆN TẠI & SẮP TỚI (song song trên điện thoại) -->
+                    <div class="grid grid-cols-2 gap-2 mb-2.5">
+                        <!-- Hợp âm hiện tại -->
+                        <div id="practiceCurrentCard" class="flex flex-col items-center justify-center bg-slate-900/90 border-2 border-amber-500/80 rounded-2xl p-1.5 shadow-lg transition-all">
+                            <div class="flex items-center gap-1 mb-0.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                                <span class="text-[10px] text-amber-400 uppercase font-bold">Đang: <span id="practiceCurrentTitle" class="text-sm text-white">C</span></span>
+                            </div>
+                            <svg id="practiceChordSvg" viewBox="0 0 180 220" class="w-24 sm:w-32 h-auto"></svg>
+                            <!-- Nốt đúng của hợp âm hiện tại trong vòng -->
+                            <div id="practiceNotesBadges" class="flex items-center gap-1 mt-1">
+                                <!-- Render bằng JS -->
+                            </div>
+                        </div>
+
+                        <!-- Hợp âm sắp tới -->
+                        <div class="flex flex-col items-center justify-center bg-slate-900/60 border border-slate-700 rounded-2xl p-1.5">
+                            <div class="flex items-center gap-1 text-sky-400 mb-0.5">
+                                <i data-lucide="arrow-right-circle" class="w-3 h-3"></i>
+                                <span class="text-[10px] uppercase font-bold">Sắp: <span id="practiceNextTitle" class="text-sm text-white">G</span></span>
+                            </div>
+                            <svg id="practiceNextChordSvg" viewBox="0 0 180 220" class="w-24 sm:w-28 h-auto opacity-80"></svg>
+                        </div>
+                    </div>
+
+                    <!-- Điều khiển nhanh & Tuner mini -->
+                    <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1 bg-slate-900 px-2.5 py-1.5 rounded-xl border border-slate-700 shrink-0">
+                            <span class="text-[10px] text-slate-400">Nghe:</span>
+                            <span id="practiceMiniNote" class="text-xs font-extrabold text-amber-400 font-mono min-w-[20px] text-center">--</span>
+                        </div>
+                        <button onclick="playPracticeCurrent('strum')" class="flex-1 flex items-center justify-center gap-1 bg-slate-900 hover:bg-slate-700 border border-slate-600 text-white text-xs font-semibold py-1.5 px-2 rounded-xl transition-all">
+                            <i data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                            Quạt mẫu
+                        </button>
+                        <button onclick="playPracticeCurrent('arpeggio')" class="flex-1 flex items-center justify-center gap-1 bg-slate-900 hover:bg-slate-700 border border-slate-600 text-white text-xs font-semibold py-1.5 px-2 rounded-xl transition-all">
+                            <i data-lucide="waves" class="w-3.5 h-3.5 text-sky-400"></i>
+                            Rải dây
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: KIỂM TRA HỢP ÂM (LUYỆN TAI) ==================== -->
+        <section id="section-quiz" class="hidden space-y-2.5">
+            <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-3.5 shadow-xl text-center">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="text-left">
+                        <span class="text-[10px] uppercase tracking-widest text-amber-500 font-bold">Luyện Tai & Nhận Biết</span>
+                        <h2 class="text-lg font-bold leading-tight">Kiểm Tra Hợp Âm</h2>
+                    </div>
+                    <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-1.5">
+                        <div class="text-center">
+                            <div class="text-[9px] text-slate-400 uppercase font-bold">Đúng</div>
+                            <div id="quizScoreCorrect" class="text-sm font-extrabold text-emerald-400 font-mono">0</div>
+                        </div>
+                        <div class="w-px h-6 bg-slate-700"></div>
+                        <div class="text-center">
+                            <div class="text-[9px] text-slate-400 uppercase font-bold">Tổng</div>
+                            <div id="quizScoreTotal" class="text-sm font-extrabold text-white font-mono">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Khu vực phát hợp âm bí mật -->
+                <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3 mb-3">
+                    <p id="quizPromptText" class="text-xs text-slate-300 mb-2.5 font-medium">Bấm <span class="text-amber-400 font-bold">"Phát câu hỏi mới"</span> để bắt đầu nghe hợp âm</p>
+                    <div class="flex items-center justify-center gap-2">
+                        <button onclick="replayQuizChord('strum')" class="flex-1 flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-semibold py-2 px-2.5 rounded-xl transition-all">
+                            <i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i>
+                            Nghe quạt chả
+                        </button>
+                        <button onclick="replayQuizChord('arpeggio')" class="flex-1 flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-semibold py-2 px-2.5 rounded-xl transition-all">
+                            <i data-lucide="waves" class="w-4 h-4 text-sky-400"></i>
+                            Nghe rải dây
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Danh sách lựa chọn để tick -->
+                <div class="mb-3">
+                    <p class="text-[11px] text-slate-400 mb-2 text-left font-medium">Chọn (tick) đáp án bạn nghe được:</p>
+                    <div id="quizOptionsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <!-- Render bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Phản hồi kết quả -->
+                <div id="quizFeedbackBox" class="hidden bg-slate-900/90 border border-slate-700 rounded-2xl p-2.5 mb-3 flex items-center justify-center gap-3">
+                    <svg id="quizAnswerSvg" viewBox="0 0 180 220" class="w-20 h-auto shrink-0"></svg>
+                    <div class="text-left">
+                        <div id="quizFeedbackTitle" class="text-sm font-extrabold mb-0.5">Chính xác!</div>
+                        <div id="quizFeedbackDesc" class="text-xs text-slate-300">Hợp âm vừa phát là C (Đô Trưởng)</div>
+                    </div>
+                </div>
+
+                <!-- Nút hành động -->
+                <div class="flex gap-2">
+                    <button id="btnStartNextQuiz" onclick="nextQuizQuestion()" class="flex-1 flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl shadow-lg transition-all">
+                        <i data-lucide="play" class="w-4 h-4"></i>
+                        <span id="btnQuizText">Phát câu hỏi mới</span>
+                    </button>
+                    <button onclick="resetQuizScore()" class="flex items-center justify-center gap-1 bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold py-2.5 px-3 rounded-xl transition-all" title="Đặt lại điểm">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
+        FUMA GUITAR • Ứng dụng do Phúc Dương tạo ra
+    </footer>
+
+    <script>
+        // Khởi tạo icons
+        lucide.createIcons();
+
+        // ==================== DỮ LIỆU HỢP ÂM & CẤU HÌNH ====================
+        const NOTE_STRINGS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        const TUNER_STRINGS = [
+            { name: "E2", note: "E", freq: 82.41 },
+            { name: "A2", note: "A", freq: 110.00 },
+            { name: "D3", note: "D", freq: 146.83 },
+            { name: "G3", note: "G", freq: 196.00 },
+            { name: "B3", note: "B", freq: 246.94 },
+            { name: "E4", note: "E", freq: 329.63 }
+        ];
+
+        // Cấu trúc hợp âm: frets (6 dây từ 6 -> 1: -1 là tịt/x, 0 là dây buông)
+        // fingers: số ngón tay (1: trỏ, 2: giữa, 3: áp út, 4: út)
+        const CHORDS = {
+            "C": {
+                name: "Đô Trưởng (C Major)",
+                frets: [-1, 3, 2, 0, 1, 0],
+                fingers: [0, 3, 2, 0, 1, 0],
+                notes: ["C", "E", "G"],
+                freqs: [0, 130.81, 164.81, 196.00, 261.63, 329.63]
+            },
+            "G": {
+                name: "Son Trưởng (G Major)",
+                frets: [3, 2, 0, 0, 0, 3],
+                fingers: [2, 1, 0, 0, 0, 3],
+                notes: ["G", "B", "D"],
+                freqs: [98.00, 123.47, 146.83, 196.00, 246.94, 392.00]
+            },
+            "Am": {
+                name: "La Thứ (A Minor)",
+                frets: [-1, 0, 2, 2, 1, 0],
+                fingers: [0, 0, 2, 3, 1, 0],
+                notes: ["A", "C", "E"],
+                freqs: [0, 110.00, 164.81, 220.00, 261.63, 329.63]
+            },
+            "F": {
+                name: "Pha Trưởng (F Major - Rút gọn)",
+                frets: [-1, -1, 3, 2, 1, 1],
+                fingers: [0, 0, 3, 2, 1, 1],
+                notes: ["F", "A", "C"],
+                freqs: [0, 0, 174.61, 220.00, 261.63, 349.23]
+            },
+            "D": {
+                name: "Rê Trưởng (D Major)",
+                frets: [-1, -1, 0, 2, 3, 2],
+                fingers: [0, 0, 0, 1, 3, 2],
+                notes: ["D", "F#", "A"],
+                freqs: [0, 0, 146.83, 220.00, 293.66, 369.99]
+            },
+            "Em": {
+                name: "Mi Thứ (E Minor)",
+                frets: [0, 2, 2, 0, 0, 0],
+                fingers: [0, 2, 3, 0, 0, 0],
+                notes: ["E", "G", "B"],
+                freqs: [82.41, 123.47, 164.81, 196.00, 246.94, 329.63]
+            },
+            "Dm": {
+                name: "Rê Thứ (D Minor)",
+                frets: [-1, -1, 0, 2, 3, 1],
+                fingers: [0, 0, 0, 2, 3, 1],
+                notes: ["D", "F", "A"],
+                freqs: [0, 0, 146.83, 220.00, 293.66, 349.23]
+            },
+            "E": {
+                name: "Mi Trưởng (E Major)",
+                frets: [0, 2, 2, 1, 0, 0],
+                fingers: [0, 2, 3, 1, 0, 0],
+                notes: ["E", "G#", "B"],
+                freqs: [82.41, 123.47, 164.81, 207.65, 246.94, 329.63]
+            },
+            "A": {
+                name: "La Trưởng (A Major)",
+                frets: [-1, 0, 2, 2, 2, 0],
+                fingers: [0, 0, 1, 2, 3, 0],
+                notes: ["A", "C#", "E"],
+                freqs: [0, 110.00, 164.81, 220.00, 277.18, 329.63]
+            }
+        };
+
+        const PROGRESSIONS = {
+            pop: ["C", "G", "Am", "F"],
+            ballad: ["Em", "C", "G", "D"],
+            canon: ["C", "G", "Am", "Em"],
+            folk: ["G", "Em", "C", "D"]
+        };
+
+        // ==================== TRẠNG THÁI ỨNG DỤNG ====================
+        let currentTab = 'tuner';
+        let selectedChordKey = 'C';
+        let audioCtx = null;
+        let isMicActive = false;
+        let micStream = null;
+        let analyser = null;
+        let bufferLength = 4096;
+        let audioBuffer = new Float32Array(bufferLength);
+        let animationFrameId = null;
+        let pitchSmoothingBuffer = [];
+        let isCheckingChord = false;
+        let detectedNotesInCheck = new Set();
+        let practiceDetectedNotes = new Set();
+
+        // Trạng thái luyện vòng hợp âm
+        let currentProgression = PROGRESSIONS.pop;
+        let practiceInterval = null;
+        let isPracticing = false;
+        let currentChordIndex = 0;
+        let currentBeat = 1;
+        let bpm = 75;
+
+        // Trạng thái Kiểm tra hợp âm (Luyện tai)
+        let quizTargetChord = null;
+        let quizOptions = [];
+        let quizAnswered = false;
+        let quizScoreCorrect = 0;
+        let quizScoreTotal = 0;
+
+        // ==================== HÀM TIỆN ÍCH CHUNG ====================
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastMessage');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+        }
+
+        // ==================== CHUYỂN TAB ====================
+        function switchTab(tab) {
+            currentTab = tab;
+            ['tuner', 'chords', 'practice', 'quiz'].forEach(t => {
+                document.getElementById(`section-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.classList.remove('active-tab');
+                btn.classList.add('bg-slate-800/80', 'text-slate-300');
+            });
+
+            document.getElementById(`section-${tab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tab}`);
+            activeBtn.classList.add('active-tab');
+            activeBtn.classList.remove('bg-slate-800/80', 'text-slate-300');
+
+            if (tab === 'practice') {
+                renderProgressionSlots();
+                updatePracticeChordDisplays();
+            } else if (tab === 'quiz' && !quizTargetChord) {
+                renderQuizPlaceholderOptions();
+            }
+        }
+
+        // ==================== BỘ TỔNG HỢP ÂM THANH GUITAR (WEB AUDIO) ====================
+        function playGuitarTone(freq, startTimeOffset = 0, duration = 1.6) {
+            if (!freq || freq <= 0) return;
+            ensureAudioContext();
+            const now = audioCtx.currentTime + startTimeOffset;
+
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+
+            osc1.type = 'triangle';
+            osc1.frequency.setValueAtTime(freq, now);
+            osc2.type = 'sawtooth';
+            osc2.frequency.setValueAtTime(freq, now);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(Math.min(freq * 6, 3500), now);
+            filter.frequency.exponentialRampToValueAtTime(freq * 1.4, now + duration);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + duration + 0.05);
+            osc2.stop(now + duration + 0.05);
+        }
+
+        function playChord(chordKey, mode = 'strum') {
+            const chord = CHORDS[chordKey];
+            if (!chord) return;
+            const step = mode === 'arpeggio' ? 0.22 : 0.035;
+            let delayIndex = 0;
+            chord.freqs.forEach(freq => {
+                if (freq > 0) {
+                    playGuitarTone(freq, delayIndex * step, mode === 'arpeggio' ? 1.4 : 1.7);
+                    delayIndex++;
+                }
+            });
+        }
+
+        function playMetronomeClick(isAccent = false) {
+            ensureAudioContext();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(isAccent ? 1050 : 750, now);
+            gain.gain.setValueAtTime(isAccent ? 0.18 : 0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+        }
+
+        // ==================== MICRO & PHÂN TÍCH CAO ĐỘ (AUTOCORRELATION) ====================
+        async function toggleMicrophone() {
+            const btn = document.getElementById('globalMicBtn');
+            const icon = document.getElementById('micIcon');
+            const text = document.getElementById('micStatusText');
+
+            if (isMicActive) {
+                isMicActive = false;
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                if (micStream) {
+                    micStream.getTracks().forEach(t => t.stop());
+                    micStream = null;
+                }
+                icon.setAttribute('data-lucide', 'mic-off');
+                icon.className = 'w-3.5 h-3.5 text-rose-400';
+                text.textContent = 'Bật Micro';
+                btn.classList.remove('border-emerald-500/70', 'bg-emerald-950/60');
+                document.getElementById('tunerFeedback').textContent = 'Đã tắt Micro. Bấm "Bật Micro" để tiếp tục';
+                document.getElementById('micLevelBar').style.width = '0%';
+                document.getElementById('micLevelText').textContent = '0%';
+                document.getElementById('practiceMatchBadge').textContent = 'Nghe: Chưa bật';
+                clearTunerStringHighlights();
+                lucide.createIcons();
+                return;
+            }
+
+            try {
+                ensureAudioContext();
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    }
+                });
+                const source = audioCtx.createMediaStreamSource(micStream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = bufferLength;
+                source.connect(analyser);
+
+                isMicActive = true;
+                pitchSmoothingBuffer = [];
+                icon.setAttribute('data-lucide', 'mic');
+                icon.className = 'w-3.5 h-3.5 text-emerald-400 animate-pulse';
+                text.textContent = 'Đang nghe';
+                btn.classList.add('border-emerald-500/70', 'bg-emerald-950/60');
+                document.getElementById('tunerFeedback').textContent = 'Hãy gảy từng dây đàn gần Micro...';
+                document.getElementById('practiceMatchBadge').textContent = 'Nghe: Đang bật';
+                lucide.createIcons();
+                showToast('Micro đã sẵn sàng! Hãy gảy dây đàn.');
+                updatePitchLoop();
+            } catch (err) {
+                showToast('Không thể truy cập Micro. Hãy cấp quyền Micro trong trình duyệt!');
+            }
+        }
+
+        function autoCorrelate(buf, sampleRate) {
+            let size = buf.length;
+            let rms = 0;
+            for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
+            rms = Math.sqrt(rms / size);
+
+            // Cập nhật thanh đo âm lượng Micro
+            const levelPct = Math.min(100, Math.round(rms * 420));
+            const bar = document.getElementById('micLevelBar');
+            const lvlText = document.getElementById('micLevelText');
+            if (bar) bar.style.width = `${levelPct}%`;
+            if (lvlText) lvlText.textContent = `${levelPct}%`;
+
+            if (rms < 0.012) return -1;
+
+            let r1 = 0, r2 = size - 1, thres = 0.2;
+            for (let i = 0; i < size / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+            for (let i = 1; i < size / 2; i++) if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+            buf = buf.slice(r1, r2);
+            size = buf.length;
+            if (size < 32) return -1;
+
+            const c = new Float32Array(size);
+            for (let i = 0; i < size; i++) {
+                let sum = 0;
+                for (let j = 0; j < size - i; j++) sum += buf[j] * buf[j + i];
+                c[i] = sum;
+            }
+            let d = 0;
+            while (d < size - 1 && c[d] > c[d + 1]) d++;
+            let maxval = -1, maxpos = -1;
+            for (let i = d; i < size; i++) {
+                if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+            }
+            let T0 = maxpos;
+            if (T0 <= 0 || T0 >= size - 1) return -1;
+            // Nội suy parabol giúp đo chính xác hơn
+            const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+            const a = (x1 + x3 - 2 * x2) / 2;
+            const b = (x3 - x1) / 2;
+            if (a) T0 = T0 - b / (2 * a);
+
+            const freq = sampleRate / T0;
+            if (freq < 60 || freq > 1000) return -1;
+            return freq;
+        }
+
+        function freqToNoteInfo(freq) {
+            const noteNum = 12 * (Math.log(freq / 440) / Math.log(2));
+            const midi = Math.round(noteNum) + 69;
+            const noteName = NOTE_STRINGS[((midi % 12) + 12) % 12];
+            const octave = Math.floor(midi / 12) - 1;
+            const idealFreq = 440 * Math.pow(2, (midi - 69) / 12);
+            const cents = Math.floor(1200 * Math.log2(freq / idealFreq));
+            return { noteName, fullNote: `${noteName}${octave}`, cents, idealFreq };
+        }
+
+        function clearTunerStringHighlights() {
+            TUNER_STRINGS.forEach(s => {
+                const el = document.getElementById(`tuner-line-${s.name}`);
+                if (el) el.classList.remove('vibrating', 'tuned-string');
+            });
+        }
+
+        function updatePitchLoop() {
+            if (!isMicActive || !analyser) return;
+            analyser.getFloatTimeDomainData(audioBuffer);
+            const rawFreq = autoCorrelate(audioBuffer, audioCtx.sampleRate);
+
+            if (rawFreq > 0) {
+                pitchSmoothingBuffer.push(rawFreq);
+                if (pitchSmoothingBuffer.length > 5) pitchSmoothingBuffer.shift();
+                const avgFreq = pitchSmoothingBuffer.reduce((a, b) => a + b, 0) / pitchSmoothingBuffer.length;
+                const { noteName, fullNote, cents } = freqToNoteInfo(avgFreq);
+
+                // Cập nhật Tab 1: Tuner
+                document.getElementById('detectedNote').textContent = fullNote;
+                document.getElementById('detectedFreq').textContent = `${avgFreq.toFixed(1)} Hz`;
+                const clampedCents = Math.max(-50, Math.min(50, cents));
+                const deg = (clampedCents / 50) * 45;
+                const needle = document.getElementById('tunerNeedle');
+                needle.style.transform = `rotate(${deg}deg)`;
+
+                const fb = document.getElementById('tunerFeedback');
+                clearTunerStringHighlights();
+
+                // Tìm dây gần nhất trên cần đàn mô phỏng
+                let closest = TUNER_STRINGS[0];
+                let minDiff = Infinity;
+                TUNER_STRINGS.forEach(s => {
+                    const diff = Math.abs(Math.log2(avgFreq / s.freq));
+                    if (diff < minDiff) { minDiff = diff; closest = s; }
+                });
+                const lineEl = document.getElementById(`tuner-line-${closest.name}`);
+                const centsToString = Math.floor(1200 * Math.log2(avgFreq / closest.freq));
+
+                if (Math.abs(centsToString) <= 5) {
+                    // Dây đã chuẩn -> đứng im + màu xanh ngọc
+                    if (lineEl) lineEl.classList.add('tuned-string');
+                    needle.className = 'tuner-needle w-1 h-20 bg-emerald-400 rounded-full absolute bottom-8 shadow-[0_0_12px_rgba(16,185,129,0.9)]';
+                    fb.innerHTML = `<span class="text-emerald-400">Dây ${closest.name} CHUẨN! ✓ (Đứng im)</span>`;
+                } else if (centsToString < 0) {
+                    if (lineEl) lineEl.classList.add('vibrating');
+                    needle.className = 'tuner-needle w-1 h-20 bg-amber-500 rounded-full absolute bottom-8 shadow-[0_0_10px_rgba(245,158,11,0.8)]';
+                    fb.innerHTML = `<span class="text-amber-400">Dây ${closest.name} thấp (${centsToString}c) → Vặn CĂNG lên</span>`;
+                } else {
+                    if (lineEl) lineEl.classList.add('vibrating');
+                    needle.className = 'tuner-needle w-1 h-20 bg-rose-500 rounded-full absolute bottom-8 shadow-[0_0_10px_rgba(244,63,94,0.8)]';
+                    fb.innerHTML = `<span class="text-rose-400">Dây ${closest.name} cao (+${centsToString}c) → Vặn CHÙNG xuống</span>`;
+                }
+
+                // Cập nhật Tab 2: Học Hợp Âm
+                document.getElementById('chordMiniNote').textContent = noteName;
+                document.getElementById('chordMiniFreq').textContent = `${avgFreq.toFixed(0)} Hz`;
+                if (isCheckingChord && CHORDS[selectedChordKey].notes.includes(noteName)) {
+                    if (!detectedNotesInCheck.has(noteName)) {
+                        detectedNotesInCheck.add(noteName);
+                        renderChordNotesBadges(selectedChordKey, detectedNotesInCheck);
+                        if (detectedNotesInCheck.size >= CHORDS[selectedChordKey].notes.length) {
+                            document.getElementById('chordDetailCard').classList.add('chord-matched');
+                            document.getElementById('chordCheckStatus').innerHTML = `<span class="text-emerald-400 font-bold">Tuyệt vời! Bạn đã bấm chuẩn hợp âm ${selectedChordKey} ✓</span>`;
+                            playGuitarTone(523.25, 0, 0.25);
+                            playGuitarTone(659.25, 0.1, 0.35);
+                        }
+                    }
+                }
+
+                // Cập nhật Tab 3: Luyện Vòng Hợp Âm
+                document.getElementById('practiceMiniNote').textContent = noteName;
+                const activeChordKey = currentProgression[currentChordIndex];
+                if (CHORDS[activeChordKey].notes.includes(noteName)) {
+                    practiceDetectedNotes.add(noteName);
+                    renderPracticeNotesBadges(activeChordKey);
+                    document.getElementById('practiceCurrentCard').classList.add('chord-matched');
+                    const badge = document.getElementById('practiceMatchBadge');
+                    badge.textContent = `Khớp ${activeChordKey} ✓ (${practiceDetectedNotes.size}/${CHORDS[activeChordKey].notes.length})`;
+                    badge.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500 text-emerald-300 shrink-0';
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(updatePitchLoop);
+        }
+
+        function triggerTunerString(name, freq) {
+            playGuitarTone(freq, 0, 2.0);
+            clearTunerStringHighlights();
+            const el = document.getElementById(`tuner-line-${name}`);
+            if (el) {
+                el.classList.add('vibrating');
+                setTimeout(() => el.classList.remove('vibrating'), 1600);
+            }
+            document.getElementById('tunerFeedback').textContent = `Đang phát âm chuẩn dây ${name} (${freq} Hz)`;
+        }
+
+        function selectTunerString(name, freq, btnEl) {
+            document.querySelectorAll('.string-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            triggerTunerString(name, freq);
+        }
+
+        // ==================== TAB 2: HỌC HỢP ÂM & VẼ SƠ ĐỒ SVG ====================
+        function initChordList() {
+            const container = document.getElementById('chordListContainer');
+            container.innerHTML = '';
+            Object.keys(CHORDS).forEach(key => {
+                const btn = document.createElement('button');
+                btn.id = `chord-btn-${key}`;
+                btn.textContent = key;
+                btn.className = 'py-2 rounded-xl text-xs font-bold border transition-all ' +
+                    (key === selectedChordKey
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md'
+                        : 'bg-slate-900 hover:bg-slate-700 text-slate-200 border-slate-700');
+                btn.onclick = () => selectChord(key);
+                container.appendChild(btn);
+            });
+            selectChord(selectedChordKey);
+        }
+
+        function selectChord(key) {
+            selectedChordKey = key;
+            detectedNotesInCheck.clear();
+            document.getElementById('chordDetailCard').classList.remove('chord-matched');
+            Object.keys(CHORDS).forEach(k => {
+                const btn = document.getElementById(`chord-btn-${k}`);
+                if (!btn) return;
+                btn.className = 'py-2 rounded-xl text-xs font-bold border transition-all ' +
+                    (k === key
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md'
+                        : 'bg-slate-900 hover:bg-slate-700 text-slate-200 border-slate-700');
+            });
+
+            document.getElementById('selectedChordTitle').textContent = key;
+            document.getElementById('selectedChordName').textContent = CHORDS[key].name;
+            renderChordNotesBadges(key, detectedNotesInCheck);
+            drawChordDiagram('chordDiagramSvg', key);
+            document.getElementById('chordCheckStatus').textContent = isCheckingChord
+                ? `Hãy rải từng dây của hợp âm ${key}...`
+                : 'Bấm "Kiểm tra" và rải từng dây để xác nhận';
+        }
+
+        function renderChordNotesBadges(chordKey, matchedSet) {
+            const box = document.getElementById('chordNotesBadges');
+            if (!box) return;
+            box.innerHTML = '';
+            CHORDS[chordKey].notes.forEach(note => {
+                const isMatched = matchedSet.has(note);
+                const pill = document.createElement('span');
+                pill.className = `note-pill text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    isMatched ? 'matched' : 'bg-slate-900 text-slate-300 border-slate-700'
+                }`;
+                pill.textContent = isMatched ? `${note} ✓` : note;
+                box.appendChild(pill);
+            });
+        }
+
+        function drawChordDiagram(svgId, chordKey) {
+            const svg = document.getElementById(svgId);
+            const chord = CHORDS[chordKey];
+            if (!svg || !chord) return;
+
+            const startX = 30, startY = 38, stringGap = 24, fretGap = 34, numFrets = 4;
+            let html = '';
+
+            // Lược đàn (Nut)
+            html += `<rect x="${startX - 2}" y="${startY - 6}" width="${stringGap * 5 + 4}" height="8" fill="#e2e8f0" rx="2"/>`;
+
+            // Các phím ngang
+            for (let f = 0; f <= numFrets; f++) {
+                const y = startY + f * fretGap;
+                html += `<line x1="${startX}" y1="${y}" x2="${startX + stringGap * 5}" y2="${y}" stroke="#64748b" stroke-width="2"/>`;
+            }
+
+            // 6 dây dọc
+            for (let s = 0; s < 6; s++) {
+                const x = startX + s * stringGap;
+                const width = 3.2 - s * 0.35;
+                html += `<line x1="${x}" y1="${startY}" x2="${x}" y2="${startY + fretGap * numFrets}" stroke="#94a3b8" stroke-width="${width.toFixed(1)}"/>`;
+            }
+
+            // Ký hiệu X / O & chấm bấm ngón tay
+            chord.frets.forEach((fret, s) => {
+                const x = startX + s * stringGap;
+                if (fret === -1) {
+                    html += `<text x="${x}" y="${startY - 14}" text-anchor="middle" fill="#f43f5e" font-size="14" font-weight="bold">×</text>`;
+                } else if (fret === 0) {
+                    html += `<circle cx="${x}" cy="${startY - 18}" r="5.5" fill="none" stroke="#10b981" stroke-width="2"/>`;
+                } else {
+                    const y = startY + (fret - 0.5) * fretGap;
+                    const finger = chord.fingers[s];
+                    html += `<circle cx="${x}" cy="${y}" r="10.5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.5"/>`;
+                    if (finger > 0) {
+                        html += `<text x="${x}" y="${y + 4}" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="800">${finger}</text>`;
+                    }
+                }
+            });
+
+            // Tên dây phía dưới
+            const labels = ['E', 'A', 'D', 'G', 'B', 'e'];
+            labels.forEach((lbl, s) => {
+                const x = startX + s * stringGap;
+                html += `<text x="${x}" y="${startY + fretGap * numFrets + 22}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600">${lbl}</text>`;
+            });
+
+            svg.innerHTML = html;
+        }
+
+        function playCurrentChord(mode) {
+            playChord(selectedChordKey, mode);
+        }
+
+        function toggleChordCheckMode() {
+            if (!isMicActive) {
+                toggleMicrophone();
+            }
+            isCheckingChord = !isCheckingChord;
+            detectedNotesInCheck.clear();
+            document.getElementById('chordDetailCard').classList.remove('chord-matched');
+            renderChordNotesBadges(selectedChordKey, detectedNotesInCheck);
+
+            const btn = document.getElementById('btnCheckChord');
+            const status = document.getElementById('chordCheckStatus');
+            if (isCheckingChord) {
+                btn.className = 'w-full max-w-xs flex items-center justify-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold py-2 px-4 rounded-xl shadow-lg transition-all';
+                btn.innerHTML = `<i data-lucide="square" class="w-4 h-4"></i> Dừng Kiểm Tra`;
+                status.textContent = `Đang nghe... Hãy rải từng dây hợp âm ${selectedChordKey}!`;
+            } else {
+                btn.className = 'w-full max-w-xs flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-4 rounded-xl shadow-lg transition-all';
+                btn.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4"></i> Kiểm Tra Với Micro`;
+                status.textContent = 'Bấm "Kiểm tra" và rải từng dây để xác nhận';
+            }
+            lucide.createIcons();
+        }
+
+        // ==================== TAB 3: LUYỆN NGÓN XOAY VÒNG ====================
+        function changeProgression() {
+            const val = document.getElementById('progressionSelect').value;
+            currentProgression = PROGRESSIONS[val];
+            currentChordIndex = 0;
+            currentBeat = 1;
+            practiceDetectedNotes.clear();
+            renderProgressionSlots();
+            updatePracticeChordDisplays();
+        }
+
+        function updateBpm(val) {
+            bpm = parseInt(val, 10);
+            document.getElementById('bpmValue').textContent = bpm;
+            if (isPracticing) {
+                clearInterval(practiceInterval);
+                const ms = Math.round(60000 / bpm);
+                practiceInterval = setInterval(practiceTick, ms);
+            }
+        }
+
+        function renderProgressionSlots() {
+            const container = document.getElementById('progressionSlots');
+            if (!container) return;
+            container.innerHTML = '';
+            currentProgression.forEach((chordKey, idx) => {
+                const slot = document.createElement('div');
+                const isActive = idx === currentChordIndex;
+                slot.className = `py-1.5 rounded-xl text-center font-extrabold text-sm border transition-all ${
+                    isActive
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-lg scale-[1.03]'
+                        : 'bg-slate-900/70 text-slate-400 border-slate-700'
+                }`;
+                slot.textContent = chordKey;
+                container.appendChild(slot);
+            });
+        }
+
+        function renderPracticeNotesBadges(chordKey) {
+            const box = document.getElementById('practiceNotesBadges');
+            if (!box) return;
+            box.innerHTML = '';
+            CHORDS[chordKey].notes.forEach(note => {
+                const isMatched = practiceDetectedNotes.has(note);
+                const pill = document.createElement('span');
+                pill.className = `note-pill text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${
+                    isMatched ? 'matched' : 'bg-slate-800 text-slate-400 border-slate-700'
+                }`;
+                pill.textContent = isMatched ? `${note}✓` : note;
+                box.appendChild(pill);
+            });
+        }
+
+        function updatePracticeChordDisplays() {
+            const currentKey = currentProgression[currentChordIndex];
+            const nextKey = currentProgression[(currentChordIndex + 1) % currentProgression.length];
+            document.getElementById('practiceCurrentTitle').textContent = currentKey;
+            document.getElementById('practiceNextTitle').textContent = nextKey;
+            document.getElementById('practiceCurrentCard').classList.remove('chord-matched');
+            drawChordDiagram('practiceChordSvg', currentKey);
+            drawChordDiagram('practiceNextChordSvg', nextKey);
+            renderPracticeNotesBadges(currentKey);
+        }
+
+        function updateBeatDots(beat) {
+            for (let i = 1; i <= 4; i++) {
+                const dot = document.getElementById(`beat-${i}`);
+                if (!dot) continue;
+                if (i === beat) {
+                    dot.className = i === 1
+                        ? 'w-3.5 h-3.5 rounded-full bg-amber-400 shadow-[0_0_10px_#f59e0b] scale-110 transition-all duration-75'
+                        : 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981] scale-110 transition-all duration-75';
+                } else {
+                    dot.className = 'w-3 h-3 rounded-full bg-slate-700 transition-all duration-75';
+                }
+            }
+        }
+
+        function practiceTick() {
+            updateBeatDots(currentBeat);
+            if (currentBeat === 1) {
+                playMetronomeClick(true);
+                playChord(currentProgression[currentChordIndex], 'strum');
+            } else {
+                playMetronomeClick(false);
+            }
+
+            currentBeat++;
+            if (currentBeat > 4) {
+                currentBeat = 1;
+                currentChordIndex = (currentChordIndex + 1) % currentProgression.length;
+                practiceDetectedNotes.clear();
+                renderProgressionSlots();
+                updatePracticeChordDisplays();
+                if (isMicActive) {
+                    const badge = document.getElementById('practiceMatchBadge');
+                    badge.textContent = 'Nghe: Đang bật';
+                    badge.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-300 shrink-0';
+                }
+            }
+        }
+
+        function togglePracticeLoop() {
+            const icon = document.getElementById('practicePlayIcon');
+            const text = document.getElementById('practicePlayText');
+            if (isPracticing) {
+                isPracticing = false;
+                clearInterval(practiceInterval);
+                icon.setAttribute('data-lucide', 'play');
+                text.textContent = 'Bắt đầu';
+                updateBeatDots(0);
+            } else {
+                ensureAudioContext();
+                isPracticing = true;
+                currentBeat = 1;
+                practiceTick();
+                const ms = Math.round(60000 / bpm);
+                practiceInterval = setInterval(practiceTick, ms);
+                icon.setAttribute('data-lucide', 'square');
+                text.textContent = 'Dừng';
+            }
+            lucide.createIcons();
+        }
+
+        function playPracticeCurrent(mode) {
+            playChord(currentProgression[currentChordIndex], mode);
+        }
+
+        // ==================== TAB 4: KIỂM TRA HỢP ÂM (LUYỆN TAI) ====================
+        function renderQuizPlaceholderOptions() {
+            const grid = document.getElementById('quizOptionsGrid');
+            if (!grid) return;
+            grid.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-3 bg-slate-900/40 rounded-xl border border-dashed border-slate-700">Các lựa chọn hợp âm sẽ hiện ra khi bạn bấm "Phát câu hỏi mới"</div>`;
+        }
+
+        function nextQuizQuestion() {
+            const allKeys = Object.keys(CHORDS);
+            quizTargetChord = allKeys[Math.floor(Math.random() * allKeys.length)];
+
+            const opts = [quizTargetChord];
+            while (opts.length < 4) {
+                const candidate = allKeys[Math.floor(Math.random() * allKeys.length)];
+                if (!opts.includes(candidate)) opts.push(candidate);
+            }
+            quizOptions = opts.sort(() => Math.random() - 0.5);
+            quizAnswered = false;
+
+            document.getElementById('quizFeedbackBox').classList.add('hidden');
+            document.getElementById('quizPromptText').innerHTML = `Hãy lắng nghe và tick vào hợp âm vừa phát!`;
+            document.getElementById('btnQuizText').textContent = 'Câu tiếp theo';
+
+            renderQuizOptions();
+            playChord(quizTargetChord, 'strum');
+        }
+
+        function renderQuizOptions() {
+            const grid = document.getElementById('quizOptionsGrid');
+            grid.innerHTML = '';
+            // Đổi bố cục thành 2 cột gọn gàng trên điện thoại để hiển thị rõ sơ đồ
+            grid.className = 'grid grid-cols-2 gap-2';
+            quizOptions.forEach(chordKey => {
+                const btn = document.createElement('button');
+                btn.id = `quiz-opt-${chordKey}`;
+                btn.className = 'flex flex-col items-center justify-between bg-slate-900 hover:bg-slate-700 border border-slate-700 text-white rounded-xl p-2 text-center transition-all';
+                btn.innerHTML = `
+                    <div class="w-full flex items-center justify-between mb-1 px-0.5">
+                        <div class="text-left">
+                            <div class="text-sm font-extrabold text-amber-400 leading-none">${chordKey}</div>
+                            <div class="text-[9px] text-slate-400 mt-0.5 truncate max-w-[75px]">${CHORDS[chordKey].name.split('(')[0].trim()}</div>
+                        </div>
+                        <div class="w-5 h-5 rounded-full border-2 border-slate-600 flex items-center justify-center shrink-0" id="quiz-check-${chordKey}"></div>
+                    </div>
+                    <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-1 w-full flex justify-center">
+                        <svg id="quiz-opt-svg-${chordKey}" viewBox="0 0 180 220" class="w-16 sm:w-20 h-auto pointer-events-none"></svg>
+                    </div>
+                `;
+                btn.onclick = () => selectQuizAnswer(chordKey);
+                grid.appendChild(btn);
+                // Vẽ sơ đồ bấm tay cho từng đáp án
+                drawChordDiagram(`quiz-opt-svg-${chordKey}`, chordKey);
+            });
+        }
+
+        function replayQuizChord(mode) {
+            if (!quizTargetChord) {
+                showToast('Hãy bấm "Phát câu hỏi mới" trước nhé!');
+                return;
+            }
+            playChord(quizTargetChord, mode);
+        }
+
+        function selectQuizAnswer(selectedKey) {
+            if (!quizTargetChord || quizAnswered) return;
+            quizAnswered = true;
+            quizScoreTotal++;
+
+            const isCorrect = selectedKey === quizTargetChord;
+            if (isCorrect) quizScoreCorrect++;
+
+            document.getElementById('quizScoreCorrect').textContent = quizScoreCorrect;
+            document.getElementById('quizScoreTotal').textContent = quizScoreTotal;
+
+            quizOptions.forEach(key => {
+                const btn = document.getElementById(`quiz-opt-${key}`);
+                const circle = document.getElementById(`quiz-check-${key}`);
+                btn.disabled = true;
+                if (key === quizTargetChord) {
+                    btn.className = 'flex flex-col items-center justify-between bg-emerald-500/20 border-2 border-emerald-500 text-white rounded-xl p-2 text-center transition-all';
+                    circle.className = 'w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0 text-xs font-bold';
+                    circle.textContent = '✓';
+                } else if (key === selectedKey && !isCorrect) {
+                    btn.className = 'flex flex-col items-center justify-between bg-rose-500/20 border-2 border-rose-500 text-white rounded-xl p-2 text-center transition-all';
+                    circle.className = 'w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0 text-xs font-bold';
+                    circle.textContent = '✕';
+                } else {
+                    btn.className = 'flex flex-col items-center justify-between bg-slate-900/50 border border-slate-800 text-slate-500 rounded-xl p-2 text-center opacity-50 transition-all';
+                }
+            });
+
+            const fbBox = document.getElementById('quizFeedbackBox');
+            const fbTitle = document.getElementById('quizFeedbackTitle');
+            const fbDesc = document.getElementById('quizFeedbackDesc');
+            fbBox.classList.remove('hidden');
+
+            if (isCorrect) {
+                fbTitle.className = 'text-sm font-extrabold text-emerald-400 mb-0.5';
+                fbTitle.textContent = 'Chính xác! 🎉';
+                fbDesc.textContent = `Bạn đã nghe đúng hợp âm ${quizTargetChord} (${CHORDS[quizTargetChord].name})`;
+                playGuitarTone(523.25, 0, 0.25);
+                playGuitarTone(659.25, 0.1, 0.35);
+            } else {
+                fbTitle.className = 'text-sm font-extrabold text-rose-400 mb-0.5';
+                fbTitle.textContent = 'Chưa đúng rồi!';
+                fbDesc.textContent = `Đáp án đúng là ${quizTargetChord} (${CHORDS[quizTargetChord].name})`;
+            }
+            drawChordDiagram('quizAnswerSvg', quizTargetChord);
+        }
+
+        function resetQuizScore() {
+            quizScoreCorrect = 0;
+            quizScoreTotal = 0;
+            document.getElementById('quizScoreCorrect').textContent = '0';
+            document.getElementById('quizScoreTotal').textContent = '0';
+            showToast('Đã đặt lại điểm kiểm tra!');
+        }
+
+        // Khởi tạo ban đầu khi tải trang
+        window.onload = () => {
+            document.getElementById('globalMicBtn').addEventListener('click', toggleMicrophone);
+            initChordList();
+            renderProgressionSlots();
+            updatePracticeChordDisplays();
+        };
+    </script>
+</body>
+</html>
